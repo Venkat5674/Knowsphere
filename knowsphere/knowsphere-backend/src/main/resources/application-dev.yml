@@ -1,0 +1,13 @@
+spring:
+  jpa:
+    show-sql: false
+
+knowsphere:
+  jwt:
+    cookie-secure: false
+    cookie-same-site: Lax
+
+logging:
+  level:
+    com.knowsphere: DEBUG
+    org.springframework.security: INFO

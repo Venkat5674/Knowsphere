@@ -1,0 +1,14 @@
+spring:
+  jpa:
+    show-sql: false
+
+knowsphere:
+  jwt:
+    cookie-secure: true
+    cookie-same-site: None
+
+logging:
+  level:
+    root: WARN
+    com.knowsphere: INFO
+    org.flywaydb: INFO

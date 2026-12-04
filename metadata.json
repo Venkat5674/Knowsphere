@@ -1,0 +1,6 @@
+{
+  "name": "KnowSphere",
+  "description": "AI-Powered Document Intelligence & RAG Platform built with React, Java Spring Boot, Google Gemini API, and Supabase pgvector.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
