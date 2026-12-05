@@ -2,7 +2,7 @@
 
 **KnowSphere** is a full-stack Retrieval-Augmented Generation (RAG) platform that lets users upload PDF and DOCX documents, store originals in Supabase Storage, index 768-dimension semantic embeddings in Supabase PostgreSQL (`pgvector`), and converse with their documents using Google Gemini with verifiable source citations.
 
----
+--- 
 
 ## Features
 
