@@ -1,0 +1,7 @@
+knowsphere/knowsphere-frontend/
+knowsphere/knowsphere-backend/target/
+knowsphere/knowsphere-backend/.env
+knowsphere/knowsphere-backend/.env.*
+!knowsphere/knowsphere-backend/.env.example
+.git/
+*.log
