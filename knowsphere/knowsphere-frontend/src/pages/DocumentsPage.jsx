@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { RefreshCw, RotateCcw, Search, Trash2, Upload } from 'lucide-react';
+import { FileUp, RefreshCw, RotateCcw, Search, Trash2 } from 'lucide-react';
 import {
   deleteDocument,
   listDocuments,
@@ -49,7 +49,6 @@ export default function DocumentsPage() {
     return () => window.clearTimeout(timer);
   }, [fetchDocs, searchQuery]);
 
-  // Poll automatically while any document is queued or actively processing
   useEffect(() => {
     const hasPending = documents.some(
       (doc) => doc.status === 'UPLOADING' || doc.status === 'UPLOADED' || doc.status === 'PROCESSING'
@@ -142,20 +141,24 @@ export default function DocumentsPage() {
     }
   };
 
+  const completedCount = documents.filter((d) => d.status === 'COMPLETED').length;
+
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
+    <div className="mx-auto max-w-5xl space-y-6 sm:space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">My Documents</h1>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Upload PDF or DOCX documents to extract text, generate 768-d Gemini embeddings, and index them for RAG chat.
+          <h1 className="text-xl font-semibold tracking-tight text-[#0d0d0d] sm:text-2xl dark:text-white">
+            My Documents
+          </h1>
+          <p className="mt-1 text-sm text-[#666666] dark:text-[#b4b4b4]">
+            Upload PDF or DOCX documents to index them for grounded RAG chat.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => fetchDocs(searchQuery)}
-          className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+          className="inline-flex h-9 items-center gap-2 rounded-full border border-black/15 bg-white px-4 text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-black/[0.04] dark:border-white/15 dark:bg-[#2a2a2a] dark:text-[#ececec] dark:hover:bg-white/[0.08] whitespace-nowrap shrink-0"
         >
           <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Refresh</span>
@@ -170,18 +173,20 @@ export default function DocumentsPage() {
         }}
         onDragLeave={() => setDragActive(false)}
         onDrop={handleDrop}
-        className={`rounded-xl border-2 border-dashed p-8 text-center transition-colors ${
+        className={`rounded-2xl border-2 border-dashed p-6 text-center transition-colors sm:p-8 ${
           dragActive
-            ? 'border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/30'
-            : 'border-slate-300 bg-white dark:border-slate-700 dark:bg-slate-900'
+            ? 'border-[#0d0d0d] bg-[#f4f4f4] dark:border-white dark:bg-[#2f2f2f]'
+            : 'border-black/15 bg-[#f9f9f9] hover:border-black/30 dark:border-white/15 dark:bg-[#2a2a2a] dark:hover:border-white/30'
         }`}
       >
-        <Upload className="mx-auto h-7 w-7 text-slate-400" aria-hidden="true" />
-        <p className="mt-3 text-sm font-medium text-slate-900 dark:text-white">
+        <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-white text-[#0d0d0d] ring-1 ring-black/10 dark:bg-[#212121] dark:text-white dark:ring-white/15">
+          <FileUp className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <p className="mt-3.5 text-sm font-semibold text-[#0d0d0d] dark:text-white">
           Drag and drop a PDF or DOCX file here
         </p>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Supported formats: PDF and DOCX up to 20 MB. Files are stored securely in Supabase Storage.
+        <p className="mt-1 text-xs text-[#666666] dark:text-[#b4b4b4]">
+          Supported formats: PDF and DOCX up to 20 MB. Stored securely in Supabase Storage.
         </p>
 
         <input
@@ -198,7 +203,7 @@ export default function DocumentsPage() {
             type="button"
             disabled={Boolean(uploadingFile)}
             onClick={() => fileInputRef.current?.click()}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-xs font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 whitespace-nowrap shrink-0"
+            className="inline-flex h-10 items-center gap-2 rounded-full bg-[#0d0d0d] px-5 text-xs font-medium text-white transition-opacity hover:opacity-85 disabled:opacity-50 dark:bg-white dark:text-[#0d0d0d] whitespace-nowrap shrink-0"
           >
             <span>{uploadingFile ? 'Uploading...' : 'Select File'}</span>
           </button>
@@ -206,13 +211,13 @@ export default function DocumentsPage() {
 
         {uploadingFile && (
           <div className="mx-auto mt-5 max-w-md text-left">
-            <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-300">
-              <span className="truncate">{uploadingFile}</span>
-              <span className="font-mono tabular-nums">{uploadProgress}%</span>
+            <div className="flex items-center justify-between text-xs text-[#444444] dark:text-[#d4d4d4]">
+              <span className="truncate font-medium">{uploadingFile}</span>
+              <span className="font-mono font-semibold tabular-nums">{uploadProgress}%</span>
             </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800">
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-black/10 dark:bg-white/15">
               <div
-                className="h-full bg-indigo-600 transition-all duration-150"
+                className="h-full rounded-full bg-[#0d0d0d] transition-all duration-150 dark:bg-white"
                 style={{ width: `${uploadProgress}%` }}
               />
             </div>
@@ -220,22 +225,29 @@ export default function DocumentsPage() {
         )}
       </section>
 
-      {/* Search Bar */}
-      <div className="relative max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search documents by filename..."
-          className="h-10 w-full rounded-lg border border-slate-200 bg-white pr-4 pl-10 text-sm text-slate-900 outline-none focus:border-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-indigo-400"
-        />
+      {/* Search & Summary Bar */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative w-full sm:max-w-md">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-[#737373]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search documents by filename..."
+            className="h-10 w-full rounded-full border border-black/10 bg-[#f4f4f4] pr-4 pl-10 text-sm text-[#0d0d0d] outline-none transition-colors focus:border-black/25 focus:bg-white dark:border-white/10 dark:bg-[#2f2f2f] dark:text-white dark:focus:border-white/25"
+          />
+        </div>
+        {!loading && documents.length > 0 && (
+          <p className="text-xs font-medium text-[#666666] tabular-nums dark:text-[#9a9a9a]">
+            {documents.length} total · {completedCount} ready for chat
+          </p>
+        )}
       </div>
 
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-200"
+          className="rounded-2xl border border-rose-500/30 bg-rose-500/10 px-5 py-4 text-sm text-rose-700 dark:text-rose-200"
         >
           {error}
         </div>
@@ -245,70 +257,77 @@ export default function DocumentsPage() {
       {loading ? (
         <div className="space-y-3">
           {[0, 1, 2].map((row) => (
-            <div key={row} className="h-20 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />
+            <div key={row} className="h-20 animate-pulse rounded-2xl bg-[#f4f4f4] dark:bg-[#2a2a2a]" />
           ))}
         </div>
       ) : documents.length === 0 ? (
-        <div className="rounded-xl border border-slate-200 bg-white px-6 py-12 text-center dark:border-slate-800 dark:bg-slate-900">
-          <p className="text-sm font-medium text-slate-900 dark:text-white">No documents found</p>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="rounded-2xl border border-black/10 bg-[#f9f9f9] px-6 py-12 text-center dark:border-white/10 dark:bg-[#2a2a2a]">
+          <p className="text-sm font-semibold text-[#0d0d0d] dark:text-white">No documents found</p>
+          <p className="mt-1 text-xs text-[#666666] dark:text-[#b4b4b4]">
             {searchQuery
               ? 'Try clearing your search query.'
               : 'Upload a PDF or DOCX document above to build your searchable knowledge base.'}
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-4">
+        <div className="grid grid-cols-1 gap-3">
           {documents.map((doc) => (
             <article
               key={doc.id}
-              className="rounded-xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+              className="rounded-2xl border border-black/10 bg-white p-4 transition-colors hover:border-black/20 sm:p-5 dark:border-white/10 dark:bg-[#2a2a2a] dark:hover:border-white/20"
             >
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div className="min-w-0 flex-1">
-                  <h2 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
-                    {doc.originalFilename}
-                  </h2>
-                  <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500 tabular-nums dark:text-slate-400">
-                    <span>{doc.fileType}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{formatBytes(doc.fileSize)}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{doc.totalChunks} chunks</span>
-                    <span aria-hidden="true">·</span>
-                    <span>Uploaded {formatTimestamp(doc.createdAt)}</span>
+              <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f4f4f4] font-mono text-[11px] font-semibold text-[#444444] uppercase dark:bg-[#212121] dark:text-[#d4d4d4]">
+                    {doc.fileType || 'DOC'}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <h2 className="truncate text-sm font-semibold text-[#0d0d0d] dark:text-white">
+                      {doc.originalFilename}
+                    </h2>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#666666] tabular-nums dark:text-[#9a9a9a]">
+                      <span>{doc.fileType}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{formatBytes(doc.fileSize)}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{doc.totalChunks} chunks</span>
+                      <span aria-hidden="true">·</span>
+                      <span>Uploaded {formatTimestamp(doc.createdAt)}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-4 shrink-0">
+                <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end sm:shrink-0">
                   <DocumentStatusLabel status={doc.status} />
 
-                  {doc.status === 'FAILED' && (
+                  <div className="flex items-center gap-2">
+                    {doc.status === 'FAILED' && (
+                      <button
+                        type="button"
+                        disabled={retryingId === doc.id}
+                        onClick={() => handleRetry(doc.id)}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/15 px-3 text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-black/[0.04] disabled:opacity-60 dark:border-white/15 dark:text-[#ececec] dark:hover:bg-white/[0.08] whitespace-nowrap shrink-0"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{retryingId === doc.id ? 'Retrying...' : 'Retry'}</span>
+                      </button>
+                    )}
+
                     <button
                       type="button"
-                      disabled={retryingId === doc.id}
-                      onClick={() => handleRetry(doc.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                      onClick={() => setDeleteTarget(doc)}
+                      aria-label={`Delete ${doc.originalFilename}`}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/15 px-3 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-500/10 dark:border-white/15 dark:text-rose-400 whitespace-nowrap shrink-0"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>{retryingId === doc.id ? 'Retrying...' : 'Retry'}</span>
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Delete</span>
                     </button>
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={() => setDeleteTarget(doc)}
-                    aria-label={`Delete ${doc.originalFilename}`}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-50 dark:border-slate-700 dark:text-rose-400 dark:hover:bg-rose-950/40 whitespace-nowrap shrink-0"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Delete</span>
-                  </button>
+                  </div>
                 </div>
               </div>
 
               {doc.status === 'FAILED' && doc.processingError && (
-                <p className="mt-3 rounded-lg bg-rose-50 px-3.5 py-2.5 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
+                <p className="mt-3 rounded-xl bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-200">
                   Processing error: {doc.processingError}
                 </p>
               )}

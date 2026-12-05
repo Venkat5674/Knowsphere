@@ -1,190 +1,270 @@
-import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowUp,
+  Database,
+  FileText,
+  FileUp,
+  Menu,
+  ShieldCheck,
+  Sparkles,
+  X,
+} from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
+import ThemeToggle from '../components/ThemeToggle.jsx';
 
-const FEATURES = [
+const STARTER_PROMPTS = [
+  'Summarize the key points across my PDFs',
+  'Extract deadlines, owners, and action items',
+  'Compare policies and highlight differences',
+  'Explain complex sections in plain language',
+];
+
+const CAPABILITIES = [
   {
-    index: '01.',
+    icon: FileUp,
     title: 'Multi-Format Ingestion',
-    description:
-      'Upload PDF and DOCX files with drag-and-drop progress, MIME and file-signature validation, and durable Supabase Storage persistence.',
+    description: 'Upload PDF and DOCX files with drag-and-drop progress and private Supabase Storage.',
   },
   {
-    index: '02.',
+    icon: Database,
     title: 'Semantic Vector Search',
-    description:
-      'Documents are split into overlapping ~1,000-token chunks, embedded via gemini-embedding-001 (768 dimensions), and indexed in pgvector HNSW.',
+    description: '768-dimension gemini-embedding-001 vectors indexed in PostgreSQL pgvector HNSW.',
   },
   {
-    index: '03.',
-    title: 'Grounded Gemini Answers',
-    description:
-      'Gemini 2.5 Flash synthesizes concise answers strictly from retrieved passages—never fabricating facts or missing citations.',
+    icon: ShieldCheck,
+    title: 'Verifiable Page Citations',
+    description: 'Every structured answer links to source filenames, page numbers, and passage excerpts.',
   },
-  {
-    index: '04.',
-    title: 'Verifiable Source Citations',
-    description:
-      'Every assistant response links directly to source document names, page numbers when available, relevance scores, and expandable excerpts.',
-  },
-];
-
-const WORKFLOW_STEPS = [
-  { step: '01', title: 'Upload Documents', detail: 'Drop PDF or DOCX files into your private workspace.' },
-  { step: '02', title: 'Extract & Embed', detail: 'Apache PDFBox & POI extract text; Gemini generates 768-d vectors.' },
-  { step: '03', title: 'Scope Your Question', detail: 'Query all processed documents, a single file, or a custom selection.' },
-  { step: '04', title: 'Review Cited Answers', detail: 'Inspect markdown answers alongside expandable passage citations.' },
-];
-
-const TECH_STACK = [
-  { layer: 'Frontend', stack: 'React 19 (.jsx), Vite, React Router, Axios, Tailwind CSS v4, React Markdown' },
-  { layer: 'Backend', stack: 'Java 21, Spring Boot 3.4.5, Spring Security (HttpOnly JWT), Spring Data JPA' },
-  { layer: 'AI & Embeddings', stack: 'Spring AI 1.1.0, Gemini 2.5 Flash / Flash-Lite, gemini-embedding-001 (768d)' },
-  { layer: 'Database & Storage', stack: 'Supabase PostgreSQL, pgvector HNSW Cosine Index, Flyway, Supabase Storage' },
 ];
 
 export default function LandingPage() {
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState('');
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const launchChatWithPrompt = (text) => {
+    const trimmed = (text || '').trim();
+    if (!trimmed) return;
+
+    if (user) {
+      navigate('/chat', { state: { initialQuestion: trimmed } });
+    } else {
+      navigate('/login', { state: { from: '/chat', initialQuestion: trimmed } });
+    }
+  };
+
+  const handleKeyDown = (event) => {
+    if (event.key === 'Enter' && !event.shiftKey) {
+      event.preventDefault();
+      launchChatWithPrompt(prompt);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      {/* 3-Zone Top Bar Contract */}
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-8 px-6">
-          <Link to="/" className="text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0">
-            KnowSphere
+    <div className="flex min-h-dvh flex-col bg-white text-[#0d0d0d] dark:bg-[#212121] dark:text-[#ececec]">
+      {/* Minimal ChatGPT-style Top Bar */}
+      <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md dark:bg-[#212121]/90">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <Link to="/" className="flex items-center gap-2.5 whitespace-nowrap shrink-0">
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0d0d0d] text-white dark:bg-white dark:text-[#0d0d0d]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            </span>
+            <span className="text-sm font-semibold tracking-tight text-[#0d0d0d] dark:text-white">
+              KnowSphere
+            </span>
           </Link>
 
-          <nav className="hidden items-center gap-6 text-sm font-medium text-slate-600 md:flex dark:text-slate-300">
-            <a href="#features" className="transition-colors hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0">
-              Features
+          <nav className="hidden items-center gap-6 text-xs font-medium text-[#555555] md:flex dark:text-[#b4b4b4]">
+            <a href="#capabilities" className="transition-colors hover:text-[#0d0d0d] dark:hover:text-white">
+              Capabilities
             </a>
-            <a href="#how-it-works" className="transition-colors hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0">
-              How It Works
-            </a>
-            <a href="#stack" className="transition-colors hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0">
-              Architecture
-            </a>
-            <Link to="/login" className="transition-colors hover:text-slate-900 dark:hover:text-white whitespace-nowrap shrink-0">
-              Sign In
-            </Link>
+            {user && (
+              <>
+                <Link to="/dashboard" className="transition-colors hover:text-[#0d0d0d] dark:hover:text-white">
+                  Overview
+                </Link>
+                <Link to="/documents" className="transition-colors hover:text-[#0d0d0d] dark:hover:text-white">
+                  Documents
+                </Link>
+              </>
+            )}
           </nav>
 
-          <Link
-            to={user ? '/dashboard' : '/register'}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-900 px-4 text-xs font-medium text-white transition-colors hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500 whitespace-nowrap shrink-0"
-          >
-            <span>{user ? 'Open Workspace' : 'Get Started'}</span>
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
+          <div className="flex items-center gap-2">
+            <ThemeToggle />
+            {user ? (
+              <Link
+                to="/chat"
+                className="hidden h-9 items-center rounded-full bg-[#0d0d0d] px-4 text-xs font-medium text-white transition-opacity hover:opacity-85 sm:inline-flex dark:bg-white dark:text-[#0d0d0d] whitespace-nowrap"
+              >
+                Open AI Chat
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="hidden h-9 items-center rounded-full px-3.5 text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-black/[0.05] sm:inline-flex dark:text-[#ececec] dark:hover:bg-white/[0.08] whitespace-nowrap"
+                >
+                  Log in
+                </Link>
+                <Link
+                  to="/register"
+                  className="hidden h-9 items-center rounded-full bg-[#0d0d0d] px-4 text-xs font-medium text-white transition-opacity hover:opacity-85 sm:inline-flex dark:bg-white dark:text-[#0d0d0d] whitespace-nowrap"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-label="Toggle navigation menu"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-black/10 text-[#444444] md:hidden dark:border-white/15 dark:text-[#d4d4d4]"
+            >
+              {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
+
+        {mobileNavOpen && (
+          <div className="border-t border-black/[0.08] bg-white px-4 py-4 md:hidden dark:border-white/[0.08] dark:bg-[#212121]">
+            <div className="flex flex-col gap-2.5 text-sm font-medium">
+              <a href="#capabilities" onClick={() => setMobileNavOpen(false)} className="py-1 text-[#444444] dark:text-[#d4d4d4]">
+                Capabilities
+              </a>
+              {user ? (
+                <>
+                  <Link to="/chat" onClick={() => setMobileNavOpen(false)} className="inline-flex h-10 items-center justify-center rounded-full bg-[#0d0d0d] text-xs font-medium text-white dark:bg-white dark:text-[#0d0d0d]">
+                    Open AI Chat
+                  </Link>
+                  <Link to="/dashboard" onClick={() => setMobileNavOpen(false)} className="py-1 text-[#444444] dark:text-[#d4d4d4]">
+                    Overview
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" onClick={() => setMobileNavOpen(false)} className="inline-flex h-10 items-center justify-center rounded-full border border-black/15 text-xs font-medium text-[#0d0d0d] dark:border-white/15 dark:text-white">
+                    Log in
+                  </Link>
+                  <Link to="/register" onClick={() => setMobileNavOpen(false)} className="inline-flex h-10 items-center justify-center rounded-full bg-[#0d0d0d] text-xs font-medium text-white dark:bg-white dark:text-[#0d0d0d]">
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </div>
+          </div>
+        )}
       </header>
 
-      <main>
-        {/* Hero */}
-        <section className="mx-auto max-w-6xl px-6 py-20 lg:py-28">
-          <div className="max-w-3xl space-y-6">
-            <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-              AI Document Intelligence &amp; Retrieval-Augmented Generation
-            </p>
-            <h1 className="text-balance text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl lg:text-6xl dark:text-white">
-              Your Documents. One Intelligent Conversation.
+      {/* Center of Attraction: New AI Chat Hero Stage */}
+      <main className="flex flex-1 flex-col">
+        <section className="flex min-h-[calc(100dvh-3.5rem)] flex-col items-center justify-center px-4 py-12 sm:px-6">
+          <div className="w-full max-w-[46rem] text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-black/10 bg-[#f9f9f9] px-3 py-1 text-xs font-medium text-[#555555] dark:border-white/10 dark:bg-[#2f2f2f] dark:text-[#d4d4d4]">
+              <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+              New AI Document Chat
+            </span>
+
+            <h1 className="mt-5 text-balance text-3xl font-semibold tracking-tight text-[#0d0d0d] sm:text-4xl dark:text-white">
+              What can I help you find?
             </h1>
-            <p className="max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg dark:text-slate-300">
-              Upload PDF and DOCX documents, index semantic embeddings in Supabase pgvector, and ask
-              complex questions backed by Google Gemini answers and verifiable page-level citations.
+            <p className="mx-auto mt-2.5 max-w-xl text-sm text-[#666666] dark:text-[#b4b4b4]">
+              Start a grounded AI conversation over your PDF and DOCX knowledge base with real page-level citations.
             </p>
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <Link
-                to={user ? '/dashboard' : '/register'}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-indigo-600 px-5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 whitespace-nowrap shrink-0"
-              >
-                <span>{user ? 'Go to Dashboard' : 'Get Started'}</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link
-                to="/login"
-                className="inline-flex h-11 items-center rounded-lg border border-slate-200 px-5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-800 dark:text-slate-200 dark:hover:bg-slate-900 whitespace-nowrap shrink-0"
-              >
-                Sign In to Workspace
-              </Link>
+
+            {/* Centered ChatGPT Floating Prompt Pill */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                launchChatWithPrompt(prompt);
+              }}
+              className="mt-7 text-left"
+            >
+              <div className="rounded-[26px] border border-black/10 bg-[#f4f4f4] px-4 pt-3.5 pb-3 shadow-sm transition-colors focus-within:border-black/25 dark:border-white/10 dark:bg-[#2f2f2f] dark:focus-within:border-white/25">
+                <textarea
+                  rows={2}
+                  value={prompt}
+                  onChange={(e) => setPrompt(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="Ask anything about your documents..."
+                  aria-label="Start a new AI chat"
+                  className="max-h-36 min-h-12 w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0d0d0d] outline-none placeholder:text-[#737373] dark:text-[#ececec] dark:placeholder:text-[#9a9a9a]"
+                />
+
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Link
+                      to={user ? '/documents' : '/register'}
+                      className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-medium text-[#444444] transition-colors hover:bg-black/[0.04] dark:border-white/10 dark:bg-[#212121] dark:text-[#d4d4d4] dark:hover:bg-white/[0.08]"
+                    >
+                      <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>{user ? 'Manage docs' : 'Upload PDF / DOCX'}</span>
+                    </Link>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={!prompt.trim()}
+                    aria-label="Start AI chat"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0d0d0d] text-white transition-opacity hover:opacity-85 disabled:opacity-25 dark:bg-white dark:text-[#0d0d0d]"
+                  >
+                    <ArrowUp className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </form>
+
+            {/* Quick Starter Chips */}
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+              {STARTER_PROMPTS.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => launchChatWithPrompt(item)}
+                  className="rounded-full border border-black/10 bg-white px-3.5 py-2 text-xs text-[#444444] transition-colors hover:bg-[#f4f4f4] hover:text-[#0d0d0d] dark:border-white/10 dark:bg-[#212121] dark:text-[#b4b4b4] dark:hover:bg-[#2f2f2f] dark:hover:text-white"
+                >
+                  {item}
+                </button>
+              ))}
             </div>
           </div>
         </section>
 
-        {/* Features */}
-        <section id="features" className="border-t border-slate-200 bg-slate-50/70 py-20 dark:border-slate-800 dark:bg-slate-900/40">
-          <div className="mx-auto max-w-6xl px-6">
-            <div className="max-w-2xl">
-              <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                Built for grounded document intelligence
-              </h2>
-              <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
-                Strict per-user isolation, real vector retrieval, and citation transparency across every conversation.
-              </p>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2">
-              {FEATURES.map((feature) => (
+        {/* Compact Capabilities Strip Below the Fold */}
+        <section
+          id="capabilities"
+          className="border-t border-black/[0.08] bg-[#f9f9f9] py-14 dark:border-white/[0.08] dark:bg-[#171717]"
+        >
+          <div className="mx-auto max-w-5xl px-4 sm:px-6">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {CAPABILITIES.map(({ icon: Icon, title, description }) => (
                 <article
-                  key={feature.title}
-                  className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+                  key={title}
+                  className="rounded-2xl border border-black/10 bg-white p-5 dark:border-white/10 dark:bg-[#212121]"
                 >
-                  <p className="font-mono text-xs text-slate-500 dark:text-slate-400">{feature.index}</p>
-                  <h3 className="mt-2 text-base font-semibold text-slate-900 dark:text-white">{feature.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                    {feature.description}
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#f4f4f4] text-[#0d0d0d] dark:bg-[#2f2f2f] dark:text-white">
+                    <Icon className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="mt-3.5 text-sm font-semibold text-[#0d0d0d] dark:text-white">{title}</h2>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#666666] dark:text-[#b4b4b4]">
+                    {description}
                   </p>
                 </article>
               ))}
             </div>
           </div>
         </section>
-
-        {/* How It Works */}
-        <section id="how-it-works" className="border-t border-slate-200 py-20 dark:border-slate-800">
-          <div className="mx-auto max-w-6xl px-6">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">How It Works</h2>
-            <div className="mt-10 grid grid-cols-1 gap-8 sm:grid-cols-2 lg:grid-cols-4">
-              {WORKFLOW_STEPS.map((item) => (
-                <div key={item.step} className="border-t border-slate-200 pt-5 dark:border-slate-800">
-                  <span className="font-mono text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                    {item.step}
-                  </span>
-                  <h3 className="mt-2 text-base font-semibold text-slate-900 dark:text-white">{item.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">{item.detail}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* Tech Stack */}
-        <section id="stack" className="border-t border-slate-200 bg-slate-50/70 py-20 dark:border-slate-800 dark:bg-slate-900/40">
-          <div className="mx-auto max-w-6xl px-6">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Technology Stack</h2>
-            <div className="mt-8 overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-              <dl className="divide-y divide-slate-200 dark:divide-slate-800">
-                {TECH_STACK.map((row) => (
-                  <div key={row.layer} className="grid grid-cols-1 gap-2 px-6 py-4 sm:grid-cols-12">
-                    <dt className="text-xs font-semibold text-slate-900 sm:col-span-3 dark:text-white">
-                      {row.layer}
-                    </dt>
-                    <dd className="text-sm text-slate-600 sm:col-span-9 dark:text-slate-300">{row.stack}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-        </section>
       </main>
 
-      <footer className="border-t border-slate-200 py-8 dark:border-slate-800">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 text-xs text-slate-500 dark:text-slate-400">
-          <span>KnowSphere · AI Document Intelligence Platform</span>
-          <div className="flex items-center gap-6">
-            <Link to="/login" className="hover:text-slate-900 dark:hover:text-white">Sign In</Link>
-            <Link to="/register" className="hover:text-slate-900 dark:hover:text-white">Create Account</Link>
+      <footer className="border-t border-black/[0.08] py-6 dark:border-white/[0.08]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 text-xs text-[#666666] sm:px-6 dark:text-[#9a9a9a]">
+          <span>KnowSphere · AI Document Intelligence</span>
+          <div className="flex items-center gap-5">
+            <Link to="/login" className="hover:text-[#0d0d0d] dark:hover:text-white">Log in</Link>
+            <Link to="/register" className="hover:text-[#0d0d0d] dark:hover:text-white">Sign up</Link>
           </div>
         </div>
       </footer>

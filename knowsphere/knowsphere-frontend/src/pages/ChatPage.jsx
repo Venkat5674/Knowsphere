@@ -1,15 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
+  ArrowUp,
   Check,
+  ChevronDown,
   Copy,
   Eraser,
   FileText,
+  History,
+  MessageSquare,
   Plus,
   RotateCcw,
-  Send,
   SlidersHorizontal,
+  Sparkles,
+  SquarePen,
   Trash2,
+  X,
 } from 'lucide-react';
 import {
   createConversation,
@@ -26,10 +32,16 @@ import { useToast } from '../hooks/useToast.js';
 import MarkdownContent from '../components/MarkdownContent.jsx';
 import SourceCitationCard from '../components/SourceCitationCard.jsx';
 import ConfirmModal from '../components/ConfirmModal.jsx';
-import { formatTimestamp } from '../utils/formatters.js';
+
+const STARTER_PROMPTS = [
+  'Summarize key takeaways across my documents',
+  'Extract important dates & action items',
+  'Compare main findings and differences',
+];
 
 export default function ChatPage() {
   const { conversationId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
 
@@ -41,11 +53,13 @@ export default function ChatPage() {
   // Empty array => search across ALL processed documents
   const [selectedDocIds, setSelectedDocIds] = useState([]);
   const [scopeOpen, setScopeOpen] = useState(false);
+  const [chatsDrawerOpen, setChatsDrawerOpen] = useState(false);
 
   const [question, setQuestion] = useState('');
   const [loadingInit, setLoadingInit] = useState(true);
   const [loadingMessages, setLoadingMessages] = useState(false);
   const [sending, setSending] = useState(false);
+  const [typingState, setTypingState] = useState(null);
   const [copiedId, setCopiedId] = useState(null);
 
   const [deleteConvTarget, setDeleteConvTarget] = useState(null);
@@ -53,12 +67,49 @@ export default function ChatPage() {
   const [modalBusy, setModalBusy] = useState(false);
 
   const messagesEndRef = useRef(null);
+  const scopeContainerRef = useRef(null);
+  const consumedInitialPromptRef = useRef(false);
 
   useEffect(() => {
+    setTypingState(null);
     if (conversationId) {
       setActiveConversationId(conversationId);
+    } else {
+      setActiveConversationId(null);
+      setMessages([]);
     }
   }, [conversationId]);
+
+  useEffect(() => {
+    if (!scopeOpen) return undefined;
+    const handlePointerDown = (event) => {
+      if (scopeContainerRef.current && !scopeContainerRef.current.contains(event.target)) {
+        setScopeOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setScopeOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKey);
+    };
+  }, [scopeOpen]);
+
+  useEffect(() => {
+    if (!chatsDrawerOpen) return undefined;
+    const handleKey = (event) => {
+      if (event.key === 'Escape') {
+        setChatsDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [chatsDrawerOpen]);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoadingInit(true);
@@ -69,8 +120,6 @@ export default function ChatPage() {
 
       if (conversationId) {
         setActiveConversationId(conversationId);
-      } else if (convList.length > 0) {
-        setActiveConversationId(convList[0].id);
       } else {
         setActiveConversationId(null);
         setMessages([]);
@@ -122,8 +171,30 @@ export default function ChatPage() {
   }, [activeConversationId, loadMessagesForConversation]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, sending]);
+    messagesEndRef.current?.scrollIntoView({ behavior: typingState ? 'auto' : 'smooth' });
+  }, [messages, sending, typingState]);
+
+  useEffect(() => {
+    if (!typingState) return undefined;
+    const total = typingState.fullText.length;
+    if (typingState.visibleLength >= total) {
+      setTypingState(null);
+      return undefined;
+    }
+
+    const timer = window.setTimeout(() => {
+      setTypingState((prev) => {
+        if (!prev) return null;
+        const text = prev.fullText;
+        // Calm, readable ChatGPT-like streaming (~75-150 chars/s depending on answer length)
+        const step = Math.min(4, Math.max(2, Math.floor(text.length / 450)));
+        const nextLen = Math.min(text.length, prev.visibleLength + step);
+        return { ...prev, visibleLength: nextLen };
+      });
+    }, 26);
+
+    return () => window.clearTimeout(timer);
+  }, [typingState]);
 
   const handleNewConversation = async () => {
     try {
@@ -131,6 +202,8 @@ export default function ChatPage() {
       setConversations((prev) => [created, ...prev]);
       setActiveConversationId(created.id);
       setMessages([]);
+      setChatsDrawerOpen(false);
+      window.dispatchEvent(new CustomEvent('knowsphere:conversations-updated'));
       navigate(`/chat/${created.id}`);
     } catch (err) {
       showToast({
@@ -149,16 +222,16 @@ export default function ChatPage() {
 
   const scopeSummary = useMemo(() => {
     if (processedDocs.length === 0) {
-      return 'No processed documents yet';
+      return 'No documents';
     }
     if (selectedDocIds.length === 0) {
-      return `All processed documents (${processedDocs.length})`;
+      return `All documents (${processedDocs.length})`;
     }
     if (selectedDocIds.length === 1) {
       const match = processedDocs.find((d) => d.id === selectedDocIds[0]);
-      return match ? match.originalFilename : '1 document selected';
+      return match ? match.originalFilename : '1 document';
     }
-    return `${selectedDocIds.length} documents selected`;
+    return `${selectedDocIds.length} documents`;
   }, [processedDocs, selectedDocIds]);
 
   const submitQuestion = async (promptText) => {
@@ -202,6 +275,11 @@ export default function ChatPage() {
         createdAt: result.createdAt,
       };
       setMessages((prev) => [...prev, assistantMsg]);
+      setTypingState({
+        messageId: assistantMsg.id,
+        fullText: assistantMsg.content || '',
+        visibleLength: 0,
+      });
 
       setConversations((prev) =>
         prev.map((conv) =>
@@ -215,6 +293,7 @@ export default function ChatPage() {
             : conv
         )
       );
+      window.dispatchEvent(new CustomEvent('knowsphere:conversations-updated'));
     } catch (err) {
       showToast({
         type: 'error',
@@ -228,6 +307,14 @@ export default function ChatPage() {
       setSending(false);
     }
   };
+
+  useEffect(() => {
+    const initialQuestion = location.state?.initialQuestion;
+    if (!loadingInit && initialQuestion && !consumedInitialPromptRef.current) {
+      consumedInitialPromptRef.current = true;
+      submitQuestion(initialQuestion);
+    }
+  });
 
   const handleKeyDown = (event) => {
     if (event.key === 'Enter' && !event.shiftKey) {
@@ -266,6 +353,7 @@ export default function ChatPage() {
         navigate(nextId ? `/chat/${nextId}` : '/chat', { replace: true });
       }
       setDeleteConvTarget(null);
+      window.dispatchEvent(new CustomEvent('knowsphere:conversations-updated'));
       showToast({ type: 'success', title: 'Conversation deleted', message: 'Chat history removed.' });
     } catch (err) {
       showToast({ type: 'error', title: 'Delete failed', message: err?.message || 'Could not delete conversation.' });
@@ -279,6 +367,7 @@ export default function ChatPage() {
     setModalBusy(true);
     try {
       await clearChatMessages(activeConversationId);
+      setTypingState(null);
       setMessages([]);
       setConversations((prev) =>
         prev.map((c) =>
@@ -286,6 +375,7 @@ export default function ChatPage() {
         )
       );
       setClearModalOpen(false);
+      window.dispatchEvent(new CustomEvent('knowsphere:conversations-updated'));
       showToast({ type: 'success', title: 'Conversation cleared', message: 'All messages were removed.' });
     } catch (err) {
       showToast({ type: 'error', title: 'Clear failed', message: err?.message || 'Could not clear messages.' });
@@ -294,276 +384,280 @@ export default function ChatPage() {
     }
   };
 
+  const renderComposer = (centered = false) => (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        submitQuestion(question);
+      }}
+      className={centered ? 'w-full max-w-[46rem]' : 'mx-auto w-full max-w-[48rem]'}
+    >
+      <div className="rounded-[26px] border border-black/10 bg-[#f4f4f4] px-4 pt-3 pb-2.5 shadow-xs transition-colors focus-within:border-black/20 dark:border-white/10 dark:bg-[#2f2f2f] dark:focus-within:border-white/25">
+        <textarea
+          rows={centered ? 2 : 1}
+          value={question}
+          onChange={(e) => setQuestion(e.target.value)}
+          onKeyDown={handleKeyDown}
+          disabled={sending}
+          placeholder="Ask anything about your documents..."
+          aria-label="Ask a question about your documents"
+          className="max-h-40 min-h-10 w-full resize-none bg-transparent text-[15px] leading-relaxed text-[#0d0d0d] outline-none placeholder:text-[#737373] dark:text-[#ececec] dark:placeholder:text-[#9a9a9a]"
+        />
+
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={() => setScopeOpen((prev) => !prev)}
+            className="inline-flex h-8 max-w-[14rem] items-center gap-1.5 rounded-full border border-black/10 bg-white px-3 text-xs font-medium text-[#444444] transition-colors hover:bg-black/[0.04] dark:border-white/10 dark:bg-[#212121] dark:text-[#d4d4d4] dark:hover:bg-white/[0.08]"
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="truncate">{scopeSummary}</span>
+          </button>
+
+          <button
+            type="submit"
+            disabled={sending || !question.trim()}
+            aria-label="Send message"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#0d0d0d] text-white transition-opacity hover:opacity-85 disabled:opacity-25 dark:bg-white dark:text-[#0d0d0d]"
+          >
+            <ArrowUp className="h-4 w-4 stroke-[2.25]" aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {!centered && (
+        <p className="mt-2 text-center text-[11px] text-[#737373] dark:text-[#9a9a9a]">
+          KnowSphere answers strictly from your uploaded documents. Verify cited passages.
+        </p>
+      )}
+    </form>
+  );
+
+  const isEmptyState = !loadingMessages && messages.length === 0;
+
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-7xl overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-      {/* Left Conversation History Sidebar */}
-      <aside className="hidden w-72 shrink-0 flex-col border-r border-slate-200 bg-slate-50/70 md:flex dark:border-slate-800 dark:bg-slate-950/60">
-        <div className="border-b border-slate-200 p-3 dark:border-slate-800">
+    <div className="relative flex h-[calc(100dvh-3.5rem)] flex-col bg-white dark:bg-[#212121]">
+      {/* ChatGPT-style Minimal Top Toolbar */}
+      <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3 sm:px-5">
+        {/* Top-left Model / Document Scope Dropdown Pill */}
+        <div className="relative min-w-0" ref={scopeContainerRef}>
+          <button
+            type="button"
+            onClick={() => setScopeOpen((prev) => !prev)}
+            className="inline-flex h-9 max-w-full items-center gap-1.5 rounded-xl px-2.5 text-sm font-semibold text-[#0d0d0d] transition-colors hover:bg-black/[0.05] dark:text-[#ececec] dark:hover:bg-white/[0.07]"
+          >
+            <span className="truncate">KnowSphere RAG</span>
+            <span className="hidden text-xs font-normal text-[#737373] sm:inline dark:text-[#9a9a9a]">
+              · {scopeSummary}
+            </span>
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#737373] dark:text-[#9a9a9a]" aria-hidden="true" />
+          </button>
+
+          {scopeOpen && (
+            <div className="absolute left-0 z-40 mt-1.5 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-black/10 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-[#2f2f2f]">
+              <div className="flex items-center justify-between border-b border-black/[0.08] pb-2.5 dark:border-white/10">
+                <span className="text-xs font-semibold text-[#0d0d0d] dark:text-white">
+                  Document Retrieval Scope
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDocIds([])}
+                  className="text-xs font-medium text-[#0d0d0d] underline dark:text-[#ececec]"
+                >
+                  Select All
+                </button>
+              </div>
+
+              {processedDocs.length === 0 ? (
+                <p className="py-4 text-xs text-[#666666] dark:text-[#b4b4b4]">
+                  No completed documents yet.{' '}
+                  <Link to="/documents" className="font-semibold text-[#0d0d0d] underline dark:text-white">
+                    Upload documents
+                  </Link>
+                  .
+                </p>
+              ) : (
+                <div className="mt-3 max-h-56 space-y-1 overflow-y-auto">
+                  <label className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs hover:bg-black/[0.04] dark:hover:bg-white/[0.06]">
+                    <input
+                      type="checkbox"
+                      checked={selectedDocIds.length === 0}
+                      onChange={() => setSelectedDocIds([])}
+                      className="h-4 w-4 rounded border-black/20 accent-[#0d0d0d] dark:accent-white"
+                    />
+                    <span className="font-medium text-[#0d0d0d] dark:text-[#ececec]">
+                      All processed documents ({processedDocs.length})
+                    </span>
+                  </label>
+
+                  {processedDocs.map((doc) => (
+                    <label
+                      key={doc.id}
+                      className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs hover:bg-black/[0.04] dark:hover:bg-white/[0.06]"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedDocIds.includes(doc.id)}
+                        onChange={() => toggleDocumentSelection(doc.id)}
+                        className="h-4 w-4 rounded border-black/20 accent-[#0d0d0d] dark:accent-white"
+                      />
+                      <FileText className="h-3.5 w-3.5 shrink-0 text-[#737373]" aria-hidden="true" />
+                      <span className="truncate text-[#333333] dark:text-[#d4d4d4]">
+                        {doc.originalFilename}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+
+              <div className="mt-3 flex justify-end border-t border-black/[0.08] pt-2.5 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setScopeOpen(false)}
+                  className="rounded-full bg-[#0d0d0d] px-4 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#0d0d0d]"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Top-right Chat Actions */}
+        <div className="flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setChatsDrawerOpen(true)}
+            aria-label="Open conversations list"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/10 px-3 text-xs font-medium text-[#333333] transition-colors hover:bg-black/[0.05] dark:border-white/15 dark:text-[#d4d4d4] dark:hover:bg-white/[0.08]"
+          >
+            <History className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Chats ({conversations.length})</span>
+          </button>
+
           <button
             type="button"
             onClick={handleNewConversation}
-            className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
+            aria-label="New conversation"
+            title="New conversation"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-black/10 text-[#333333] transition-colors hover:bg-black/[0.05] dark:border-white/15 dark:text-[#d4d4d4] dark:hover:bg-white/[0.08]"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>New Conversation</span>
+            <SquarePen className="h-3.5 w-3.5" aria-hidden="true" />
           </button>
-        </div>
 
-        <div className="flex-1 overflow-y-auto p-2">
-          {loadingInit ? (
-            <div className="space-y-2 p-2">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="h-11 animate-pulse rounded-lg bg-slate-200/70 dark:bg-slate-800" />
-              ))}
-            </div>
-          ) : conversations.length === 0 ? (
-            <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
-              No conversations yet. Ask a question to start one.
-            </p>
-          ) : (
-            <ul className="space-y-1">
-              {conversations.map((conv) => {
-                const isActive = conv.id === activeConversationId;
-                return (
-                  <li key={conv.id} className="group flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveConversationId(conv.id);
-                        navigate(`/chat/${conv.id}`);
-                      }}
-                      className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                        isActive
-                          ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-white'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/60'
-                      }`}
-                    >
-                      <p className="truncate text-xs font-medium">{conv.title}</p>
-                      <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                        {conv.messageCount} messages
-                      </p>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteConvTarget(conv)}
-                      aria-label={`Delete conversation ${conv.title}`}
-                      className="rounded-md p-2 text-slate-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 focus:opacity-100 dark:hover:bg-rose-950/50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+          {activeConversationId && messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setClearModalOpen(true)}
+              aria-label="Clear chat"
+              title="Clear chat"
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-black/10 px-3 text-xs font-medium text-[#555555] transition-colors hover:bg-black/[0.05] hover:text-[#0d0d0d] dark:border-white/15 dark:text-[#b4b4b4] dark:hover:bg-white/[0.08] dark:hover:text-white"
+            >
+              <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+              <span className="hidden sm:inline">Clear</span>
+            </button>
           )}
         </div>
-      </aside>
+      </div>
 
-      {/* Main Chat Viewport */}
-      <section className="flex min-w-0 flex-1 flex-col">
-        {/* Chat Toolbar: Document Scope Selector & Clear Action */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-3 dark:border-slate-800">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setScopeOpen((prev) => !prev)}
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-indigo-600 dark:text-indigo-400" aria-hidden="true" />
-              <span className="max-w-xs truncate">Scope: {scopeSummary}</span>
-            </button>
-
-            {scopeOpen && (
-              <div className="absolute left-0 z-30 mt-2 w-80 rounded-xl border border-slate-200 bg-white p-4 shadow-lg dark:border-slate-700 dark:bg-slate-900">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5 dark:border-slate-800">
-                  <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                    Document Retrieval Scope
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedDocIds([])}
-                    className="text-xs font-medium text-indigo-600 hover:underline dark:text-indigo-400"
-                  >
-                    Select All
-                  </button>
-                </div>
-
-                {processedDocs.length === 0 ? (
-                  <p className="py-4 text-xs text-slate-500 dark:text-slate-400">
-                    No completed documents yet.{' '}
-                    <Link to="/documents" className="font-medium text-indigo-600 underline">
-                      Upload documents
-                    </Link>
-                    .
-                  </p>
-                ) : (
-                  <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
-                    <label className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800">
-                      <input
-                        type="checkbox"
-                        checked={selectedDocIds.length === 0}
-                        onChange={() => setSelectedDocIds([])}
-                        className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                      />
-                      <span className="font-medium text-slate-800 dark:text-slate-200">
-                        All processed documents ({processedDocs.length})
-                      </span>
-                    </label>
-
-                    {processedDocs.map((doc) => (
-                      <label
-                        key={doc.id}
-                        className="flex cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-xs hover:bg-slate-50 dark:hover:bg-slate-800"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={selectedDocIds.includes(doc.id)}
-                          onChange={() => toggleDocumentSelection(doc.id)}
-                          className="h-4 w-4 rounded border-slate-300 text-indigo-600"
-                        />
-                        <FileText className="h-3.5 w-3.5 shrink-0 text-slate-400" aria-hidden="true" />
-                        <span className="truncate text-slate-700 dark:text-slate-300">
-                          {doc.originalFilename}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                )}
-
-                <div className="mt-3 flex justify-end border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                  <button
-                    type="button"
-                    onClick={() => setScopeOpen(false)}
-                    className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white dark:bg-indigo-600"
-                  >
-                    Done
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleNewConversation}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-700 hover:bg-slate-50 md:hidden dark:border-slate-700 dark:text-slate-200"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>New</span>
-            </button>
-
-            {activeConversationId && messages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setClearModalOpen(true)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 px-3 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-              >
-                <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Clear Chat</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Messages Thread */}
-        <div className="flex-1 overflow-y-auto px-5 py-6">
+      {/* Main Content Area (single stable tree so composer never unmounts) */}
+      <div className={`flex min-h-0 flex-1 flex-col ${isEmptyState ? 'justify-center pb-10' : ''}`}>
+        <div className={isEmptyState ? 'px-4 pb-5 text-center' : 'flex-1 overflow-y-auto px-4 py-4 sm:px-6'}>
           {loadingMessages ? (
-            <div className="mx-auto max-w-3xl space-y-4">
+            <div className="mx-auto max-w-[48rem] space-y-6 py-4">
               {[0, 1].map((i) => (
-                <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-100 dark:bg-slate-800" />
+                <div key={i} className="h-20 animate-pulse rounded-2xl bg-[#f4f4f4] dark:bg-[#2f2f2f]" />
               ))}
             </div>
           ) : messages.length === 0 ? (
-            <div className="mx-auto flex h-full max-w-xl flex-col items-center justify-center text-center">
-              <h2 className="text-lg font-semibold text-slate-900 dark:text-white">
-                Ask anything about your uploaded documents
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
-                KnowSphere embeds your question, searches matching passages in Supabase pgvector, and
-                synthesizes a grounded Gemini answer with expandable document citations.
+            <div className="mx-auto max-w-xl">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#0d0d0d] sm:text-[28px] dark:text-[#ececec]">
+                What can I help with?
+              </h1>
+              <p className="mt-2 text-xs text-[#666666] sm:text-sm dark:text-[#9a9a9a]">
+                Ask questions grounded in your uploaded PDF and DOCX documents.
               </p>
-              {processedDocs.length === 0 && (
-                <Link
-                  to="/documents"
-                  className="mt-5 inline-flex h-10 items-center rounded-lg bg-indigo-600 px-4 text-xs font-medium text-white hover:bg-indigo-700"
-                >
-                  Upload your first document
-                </Link>
-              )}
             </div>
           ) : (
-            <div className="mx-auto max-w-3xl space-y-6">
+            <div className="mx-auto max-w-[48rem] space-y-7 pb-6">
               {messages.map((msg, idx) => {
                 const isUser = msg.role === 'USER';
                 const isLastAssistant = !isUser && idx === messages.length - 1;
+                const isTyping = !isUser && typingState?.messageId === msg.id;
+                const displayedContent = isTyping
+                  ? typingState.fullText.slice(0, typingState.visibleLength)
+                  : msg.content;
+
+                if (isUser) {
+                  return (
+                    <article key={msg.id} className="flex justify-end">
+                      <div className="max-w-[85%] rounded-3xl bg-[#f4f4f4] px-5 py-3 text-[15px] leading-relaxed text-[#0d0d0d] sm:max-w-[75%] dark:bg-[#2f2f2f] dark:text-[#ececec]">
+                        <p className="whitespace-pre-wrap">{msg.content}</p>
+                      </div>
+                    </article>
+                  );
+                }
 
                 return (
-                  <article
-                    key={msg.id}
-                    className={`flex flex-col ${isUser ? 'items-end' : 'items-start'}`}
-                  >
-                    <div
-                      className={`max-w-[90%] rounded-xl px-4 py-3.5 ${
-                        isUser
-                          ? 'bg-indigo-600 text-sm text-white'
-                          : 'w-full border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900'
-                      }`}
-                    >
-                      {isUser ? (
-                        <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
-                      ) : (
-                        <div>
-                          <MarkdownContent content={msg.content} />
+                  <article key={msg.id} className="flex items-start gap-3.5 sm:gap-4">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#0d0d0d] dark:border-white/15 dark:bg-[#2f2f2f] dark:text-white">
+                      <Sparkles className={`h-3.5 w-3.5 ${isTyping ? 'animate-pulse' : ''}`} aria-hidden="true" />
+                    </span>
 
-                          {/* Expandable Real Source Citations */}
-                          {msg.sources && msg.sources.length > 0 && (
-                            <div className="mt-4 border-t border-slate-100 pt-3.5 dark:border-slate-800">
-                              <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                                Sources ({msg.sources.length})
-                              </p>
-                              <div className="space-y-2">
-                                {msg.sources.map((src, sIdx) => (
-                                  <SourceCitationCard
-                                    key={`${src.chunkId}-${sIdx}`}
-                                    source={src}
-                                    index={sIdx}
-                                  />
-                                ))}
-                              </div>
-                            </div>
-                          )}
+                    <div className="min-w-0 flex-1">
+                      <MarkdownContent content={displayedContent} />
+                      {isTyping && (
+                        <span
+                          aria-label="AI is typing"
+                          className="mt-1.5 inline-block h-3 w-3 animate-pulse rounded-full bg-[#0d0d0d] dark:bg-[#ececec]"
+                        />
+                      )}
 
-                          {/* Assistant Action Bar */}
-                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2.5 text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                            <span className="tabular-nums">{formatTimestamp(msg.createdAt)}</span>
-                            <div className="flex items-center gap-3">
-                              <button
-                                type="button"
-                                onClick={() => handleCopyAnswer(msg.id, msg.content)}
-                                className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
-                              >
-                                {copiedId === msg.id ? (
-                                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                                ) : (
-                                  <Copy className="h-3.5 w-3.5" />
-                                )}
-                                <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
-                              </button>
-
-                              {isLastAssistant && (
-                                <button
-                                  type="button"
-                                  disabled={sending}
-                                  onClick={handleRegenerate}
-                                  className="inline-flex items-center gap-1 hover:text-slate-900 disabled:opacity-50 dark:hover:text-white"
-                                >
-                                  <RotateCcw className="h-3.5 w-3.5" />
-                                  <span>Regenerate</span>
-                                </button>
-                              )}
-                            </div>
+                      {/* Expandable Real Source Citations (shown after typing completes) */}
+                      {!isTyping && msg.sources && msg.sources.length > 0 && (
+                        <div className="mt-5 space-y-2 border-t border-black/[0.06] pt-3.5 dark:border-white/[0.08]">
+                          <p className="text-xs font-semibold text-[#666666] dark:text-[#9a9a9a]">
+                            Sources ({msg.sources.length})
+                          </p>
+                          <div className="space-y-2">
+                            {msg.sources.map((src, sIdx) => (
+                              <SourceCitationCard
+                                key={`${src.chunkId}-${sIdx}`}
+                                source={src}
+                                index={sIdx}
+                              />
+                            ))}
                           </div>
+                        </div>
+                      )}
+
+                      {/* ChatGPT Minimal Icon Action Row */}
+                      {!isTyping && (
+                        <div className="mt-3 flex items-center gap-1 text-xs text-[#666666] dark:text-[#9a9a9a]">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAnswer(msg.id, msg.content)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors hover:bg-black/[0.05] hover:text-[#0d0d0d] dark:hover:bg-white/[0.08] dark:hover:text-white"
+                          >
+                            {copiedId === msg.id ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            <span>{copiedId === msg.id ? 'Copied' : 'Copy'}</span>
+                          </button>
+
+                          {isLastAssistant && (
+                            <button
+                              type="button"
+                              disabled={sending}
+                              onClick={handleRegenerate}
+                              className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 transition-colors hover:bg-black/[0.05] hover:text-[#0d0d0d] disabled:opacity-50 dark:hover:bg-white/[0.08] dark:hover:text-white"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Regenerate</span>
+                            </button>
+                          )}
                         </div>
                       )}
                     </div>
@@ -575,9 +669,18 @@ export default function ChatPage() {
                 <div
                   role="status"
                   aria-live="polite"
-                  className="max-w-xl rounded-xl border border-slate-200 bg-slate-50 px-4 py-3.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300"
+                  className="flex items-start gap-3.5 sm:gap-4"
                 >
-                  Retrieving relevant document chunks and generating a grounded Gemini response...
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-black/10 bg-white text-[#0d0d0d] dark:border-white/15 dark:bg-[#2f2f2f] dark:text-white">
+                    <Sparkles className="h-3.5 w-3.5 animate-pulse" aria-hidden="true" />
+                  </span>
+                  <div className="flex-1 space-y-2.5 pt-1">
+                    <p className="text-sm text-[#555555] dark:text-[#b4b4b4]">
+                      Searching documents and generating response...
+                    </p>
+                    <div className="h-3 w-3/4 animate-pulse rounded-full bg-[#f4f4f4] dark:bg-[#2f2f2f]" />
+                    <div className="h-3 w-1/2 animate-pulse rounded-full bg-[#f4f4f4] dark:bg-[#2f2f2f]" />
+                  </div>
                 </div>
               )}
 
@@ -586,37 +689,133 @@ export default function ChatPage() {
           )}
         </div>
 
-        {/* Message Composer */}
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            submitQuestion(question);
-          }}
-          className="border-t border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900"
+        {/* Always-mounted Composer Pill */}
+        <div
+          className={
+            isEmptyState
+              ? 'flex flex-col items-center px-4'
+              : 'shrink-0 bg-gradient-to-t from-white via-white to-white/0 px-4 pt-2 pb-3 sm:px-6 dark:from-[#212121] dark:via-[#212121] dark:to-[#212121]/0'
+          }
         >
-          <div className="mx-auto flex max-w-3xl items-end gap-3">
-            <textarea
-              rows={2}
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={sending}
-              placeholder="Ask a question about your documents... (Enter to send, Shift+Enter for new line)"
-              aria-label="Ask a question about your documents"
-              className="max-h-36 min-h-11 flex-1 resize-y rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-indigo-600 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white dark:focus:border-indigo-400"
-            />
-            <button
-              type="submit"
-              disabled={sending || !question.trim()}
-              aria-label="Send message"
-              className="inline-flex h-11 items-center gap-2 rounded-xl bg-indigo-600 px-4 text-xs font-medium text-white transition-colors hover:bg-indigo-700 disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <Send className="h-4 w-4" aria-hidden="true" />
-              <span>Send</span>
-            </button>
-          </div>
-        </form>
-      </section>
+          {renderComposer(isEmptyState)}
+
+          {isEmptyState && (
+            processedDocs.length === 0 ? (
+              <div className="mt-5">
+                <Link
+                  to="/documents"
+                  className="inline-flex h-9 items-center gap-2 rounded-full border border-black/15 px-4 text-xs font-medium text-[#0d0d0d] transition-colors hover:bg-black/[0.04] dark:border-white/15 dark:text-[#ececec] dark:hover:bg-white/[0.08]"
+                >
+                  Upload your first document
+                </Link>
+              </div>
+            ) : (
+              <div className="mt-5 flex max-w-[46rem] flex-wrap items-center justify-center gap-2">
+                {STARTER_PROMPTS.map((starter) => (
+                  <button
+                    key={starter}
+                    type="button"
+                    onClick={() => submitQuestion(starter)}
+                    className="rounded-full border border-black/10 bg-white px-3.5 py-2 text-xs text-[#444444] transition-colors hover:bg-[#f4f4f4] hover:text-[#0d0d0d] dark:border-white/10 dark:bg-[#212121] dark:text-[#b4b4b4] dark:hover:bg-[#2f2f2f] dark:hover:text-white"
+                  >
+                    {starter}
+                  </button>
+                ))}
+              </div>
+            )
+          )}
+        </div>
+      </div>
+
+      {/* Slide-over Conversations Drawer */}
+      {chatsDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex justify-end">
+          <div
+            className="fixed inset-0 bg-black/50 backdrop-blur-xs"
+            onClick={() => setChatsDrawerOpen(false)}
+            aria-hidden="true"
+          />
+          <aside className="relative z-10 flex h-full w-80 max-w-[88vw] flex-col border-l border-black/10 bg-[#f9f9f9] shadow-2xl dark:border-white/10 dark:bg-[#171717]">
+            <div className="flex h-14 items-center justify-between border-b border-black/[0.06] px-4 dark:border-white/[0.08]">
+              <span className="text-sm font-semibold text-[#0d0d0d] dark:text-white">
+                Conversations
+              </span>
+              <button
+                type="button"
+                onClick={() => setChatsDrawerOpen(false)}
+                aria-label="Close conversations drawer"
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[#555555] hover:bg-black/[0.06] dark:text-[#b4b4b4] dark:hover:bg-white/[0.08]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="p-3">
+              <button
+                type="button"
+                onClick={handleNewConversation}
+                className="flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#0d0d0d] px-4 text-xs font-medium text-white transition-opacity hover:opacity-85 dark:bg-white dark:text-[#0d0d0d]"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>New chat</span>
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-2.5 pb-4">
+              {loadingInit ? (
+                <div className="space-y-2 p-1">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="h-11 animate-pulse rounded-lg bg-black/5 dark:bg-white/5" />
+                  ))}
+                </div>
+              ) : conversations.length === 0 ? (
+                <div className="px-3 py-10 text-center">
+                  <MessageSquare className="mx-auto h-6 w-6 text-[#999999]" aria-hidden="true" />
+                  <p className="mt-2 text-xs text-[#666666] dark:text-[#9a9a9a]">
+                    No conversations yet.
+                  </p>
+                </div>
+              ) : (
+                <ul className="space-y-0.5">
+                  {conversations.map((conv) => {
+                    const isActive = conv.id === activeConversationId;
+                    return (
+                      <li key={conv.id} className="group flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveConversationId(conv.id);
+                            navigate(`/chat/${conv.id}`);
+                            setChatsDrawerOpen(false);
+                          }}
+                          className={`min-w-0 flex-1 rounded-lg px-3 py-2.5 text-left transition-colors ${
+                            isActive
+                              ? 'bg-black/[0.07] font-medium text-[#0d0d0d] dark:bg-white/[0.1] dark:text-white'
+                              : 'text-[#444444] hover:bg-black/[0.04] dark:text-[#b4b4b4] dark:hover:bg-white/[0.06]'
+                          }`}
+                        >
+                          <p className="truncate text-xs font-medium">{conv.title}</p>
+                          <p className="mt-0.5 text-[11px] text-[#737373] tabular-nums dark:text-[#8e8e8e]">
+                            {conv.messageCount} messages
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConvTarget(conv)}
+                          aria-label={`Delete conversation ${conv.title}`}
+                          className="rounded-lg p-2 text-[#737373] transition-colors hover:bg-rose-500/10 hover:text-rose-600 dark:hover:text-rose-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
 
       <ConfirmModal
         open={Boolean(deleteConvTarget)}

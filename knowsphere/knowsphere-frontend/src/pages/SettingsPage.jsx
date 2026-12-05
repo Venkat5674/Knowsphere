@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { LogOut } from 'lucide-react';
+import { LogOut, Moon, ShieldCheck, Sun } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { useTheme } from '../hooks/useTheme.js';
 import { useToast } from '../hooks/useToast.js';
@@ -20,27 +20,29 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">Settings</h1>
-        <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
+        <h1 className="text-xl font-semibold tracking-tight text-[#0d0d0d] sm:text-2xl dark:text-white">
+          Settings
+        </h1>
+        <p className="mt-1 text-sm text-[#666666] dark:text-[#b4b4b4]">
           Review your KnowSphere account details and workspace appearance preferences.
         </p>
       </div>
 
       {/* Profile Section */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">User Profile</h2>
-        <dl className="mt-4 divide-y divide-slate-100 text-sm dark:divide-slate-800">
+      <section className="rounded-2xl border border-black/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#2a2a2a]">
+        <h2 className="text-sm font-semibold text-[#0d0d0d] dark:text-white">User Profile</h2>
+        <dl className="mt-4 divide-y divide-black/[0.06] text-sm dark:divide-white/[0.08]">
           <div className="flex flex-wrap justify-between gap-2 py-3">
-            <dt className="text-slate-500 dark:text-slate-400">Full Name</dt>
-            <dd className="font-medium text-slate-900 dark:text-white">{user?.fullName || '—'}</dd>
+            <dt className="text-[#666666] dark:text-[#b4b4b4]">Full Name</dt>
+            <dd className="font-medium text-[#0d0d0d] dark:text-white">{user?.fullName || '—'}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2 py-3">
-            <dt className="text-slate-500 dark:text-slate-400">Email Address</dt>
-            <dd className="font-mono text-xs text-slate-900 dark:text-white">{user?.email || '—'}</dd>
+            <dt className="text-[#666666] dark:text-[#b4b4b4]">Email Address</dt>
+            <dd className="font-mono text-xs text-[#0d0d0d] dark:text-white">{user?.email || '—'}</dd>
           </div>
           <div className="flex flex-wrap justify-between gap-2 py-3">
-            <dt className="text-slate-500 dark:text-slate-400">Member Since</dt>
-            <dd className="font-mono text-xs text-slate-700 tabular-nums dark:text-slate-300">
+            <dt className="text-[#666666] dark:text-[#b4b4b4]">Member Since</dt>
+            <dd className="font-mono text-xs text-[#555555] tabular-nums dark:text-[#b4b4b4]">
               {formatTimestamp(user?.createdAt)}
             </dd>
           </div>
@@ -48,45 +50,56 @@ export default function SettingsPage() {
       </section>
 
       {/* Theme Preference */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Theme Preference</h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+      <section className="rounded-2xl border border-black/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#2a2a2a]">
+        <h2 className="text-sm font-semibold text-[#0d0d0d] dark:text-white">Theme Preference</h2>
+        <p className="mt-1 text-xs text-[#666666] dark:text-[#b4b4b4]">
           Choose how KnowSphere renders across your workspace.
         </p>
 
-        <div className="mt-4 inline-flex items-center gap-1 rounded-lg bg-slate-100 p-1 dark:bg-slate-800">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:max-w-sm">
           {[
-            { value: 'light', label: 'Light' },
-            { value: 'dark', label: 'Dark' },
-          ].map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              onClick={() => setTheme(option.value)}
-              className={`rounded-md px-4 py-1.5 text-xs font-medium transition-colors ${
-                theme === option.value
-                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+            { value: 'light', label: 'Light', icon: Sun },
+            { value: 'dark', label: 'Dark', icon: Moon },
+          ].map(({ value, label, icon: Icon }) => {
+            const active = theme === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                onClick={() => setTheme(value)}
+                className={`flex items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium transition-colors ${
+                  active
+                    ? 'border-[#0d0d0d] bg-[#f4f4f4] text-[#0d0d0d] dark:border-white dark:bg-[#212121] dark:text-white'
+                    : 'border-black/10 bg-white text-[#555555] hover:bg-black/[0.03] dark:border-white/10 dark:bg-[#2f2f2f] dark:text-[#b4b4b4] dark:hover:bg-white/[0.06]'
+                }`}
+              >
+                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
         </div>
       </section>
 
       {/* Account Session */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
-        <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Account &amp; Session</h2>
-        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-          Your session is secured via HttpOnly JWT cookies and isolated to your private documents and vector index.
-        </p>
+      <section className="rounded-2xl border border-black/10 bg-white p-5 sm:p-6 dark:border-white/10 dark:bg-[#2a2a2a]">
+        <div className="flex items-start gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+            <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-[#0d0d0d] dark:text-white">Account &amp; Session</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#666666] dark:text-[#b4b4b4]">
+              Your session is secured via HttpOnly JWT cookies and isolated to your private documents and vector index.
+            </p>
+          </div>
+        </div>
 
-        <div className="mt-4">
+        <div className="mt-5">
           <button
             type="button"
             onClick={handleLogout}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-4 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-100 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-950/70"
+            className="inline-flex h-10 items-center gap-2 rounded-full border border-rose-500/30 bg-rose-500/10 px-4 text-xs font-medium text-rose-700 transition-colors hover:bg-rose-500/15 dark:text-rose-300"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Sign out of KnowSphere</span>

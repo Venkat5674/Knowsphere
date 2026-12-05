@@ -10,9 +10,32 @@
   html {
     font-family: var(--font-sans);
     scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    @apply bg-white text-[#0d0d0d] antialiased selection:bg-black/10 selection:text-[#0d0d0d] dark:bg-[#212121] dark:text-[#ececec] dark:selection:bg-white/20 dark:selection:text-white;
   }
 
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.3);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 140, 140, 0.5);
 }

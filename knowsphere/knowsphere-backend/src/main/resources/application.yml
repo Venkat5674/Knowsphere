@@ -50,7 +50,7 @@ spring:
         api-key: ${GEMINI_API_KEY:}
         chat:
           options:
-            model: ${GEMINI_PRIMARY_MODEL:gemini-2.5-flash}
+            model: ${GEMINI_PRIMARY_MODEL:gemini-3.5-flash}
             temperature: 0.2
         embedding:
           api-key: ${GEMINI_API_KEY:}
@@ -90,8 +90,8 @@ knowsphere:
     storage-bucket: ${SUPABASE_STORAGE_BUCKET:documents}
   ai:
     api-key: ${GEMINI_API_KEY:}
-    primary-model: ${GEMINI_PRIMARY_MODEL:gemini-2.5-flash}
-    backup-model: ${GEMINI_BACKUP_MODEL:gemini-2.5-flash-lite}
+    primary-model: ${GEMINI_PRIMARY_MODEL:gemini-3.5-flash}
+    backup-model: ${GEMINI_BACKUP_MODEL:gemini-3.5-flash-lite}
     embedding-model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
     embedding-dimensions: ${GEMINI_EMBEDDING_DIMENSIONS:768}
   rag:

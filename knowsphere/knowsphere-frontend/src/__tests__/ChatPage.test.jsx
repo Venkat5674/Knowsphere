@@ -70,8 +70,8 @@ describe('ChatPage', () => {
     fireEvent.change(textarea, { target: { value: 'What is the refund window?' } });
     fireEvent.click(screen.getByRole('button', { name: /send message/i }));
 
-    expect(await screen.findByText(/14 business days/i)).toBeInTheDocument();
-    expect(screen.getByText(/\[1\] policy\.pdf/i)).toBeInTheDocument();
+    expect(await screen.findByText(/14 business days/i, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText(/\[1\] policy\.pdf/i, {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByText(/page 3/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText(/\[1\] policy\.pdf/i));
